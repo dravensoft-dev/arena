@@ -687,6 +687,22 @@ test('a bound class in a file that names a ph-* literal may hold a Phosphor clas
   assert.equal(bound.filter((line) => line.includes('may hold')).length, 1);
 });
 
+test('a glyph a file only hands to an icon member cannot reach a bound class, so the bound class is not reported', () => {
+  const html = '<arena-button icon="ph-bold ph-plus">Add</arena-button>\n<div [class]="styles.row()"></div>\n<arena-icon icon="ph-bold ph-x" />';
+  assert.equal(glyphLines(html, 'src/a.html').length, 0);
+  const tsx = '<ArenaButton icon="ph-bold ph-plus" />\n<div className={styles.row()} />';
+  assert.equal(glyphLines(tsx).length, 0);
+  const bracketed = `<arena-empty-state [icon]="'ph-bold ph-tray'" />\n<div [class]="styles.row()"></div>`;
+  assert.equal(glyphLines(bracketed, 'src/a.html').length, 0);
+});
+
+test('a glyph named outside an icon member still makes a bound class in the same file a finding', () => {
+  const html = '<arena-button icon="ph-bold ph-plus">Add</arena-button>\n<i [class]="themeIcon()"></i>\n<b class="ph-bold ph-sun"></b>';
+  assert.equal(glyphLines(html, 'src/a.html').filter((line) => line.includes('may hold')).length, 1);
+  const elementInMember = '<ArenaButton icon={<i className="ph-bold ph-plus" />} />\n<div className={styles.row()} />';
+  assert.ok(glyphLines(elementInMember).some((line) => line.includes('may hold')));
+});
+
 test('a bound class in a file with no ph-* literal reports nothing, and ArenaIcon is never reported', () => {
   assert.equal(glyphLines('<i className={row.icon} />').length, 0);
   assert.equal(glyphLines('const x = "ph-bold ph-x";\n<ArenaIcon className={x} />').length, 0);
@@ -706,7 +722,7 @@ test('in a file naming a ph-* literal, a lone ngClass object and a glyph-free li
 });
 
 const NAMES_REACT = "const I = 'ph-bold ph-star';\n";
-const NAMES_ANGULAR = '<arena-icon icon="ph-bold ph-star"></arena-icon>\n';
+const NAMES_ANGULAR = '<span data-glyph="ph-bold ph-star"></span>\n';
 const verdicts = (lines: string[]) => lines.map((line) => (line.includes('may hold') ? 'bound' : 'literal'));
 const glyphVerdicts = (react: string, angular: string) => [
   verdicts(glyphLines(NAMES_REACT + react)),

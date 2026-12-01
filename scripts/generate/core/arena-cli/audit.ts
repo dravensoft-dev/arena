@@ -23,7 +23,7 @@ export const RULE_DESCRIPTIONS: Record<(typeof RULE_TAGS)[number], string> = {
   'missing-level': 'A class or a `var()` reads a role whose `combines` names a level without that level, or holds it back by a literal share.',
   'outline-gap': 'A source draws Arena headings at two levels with a level missing between them, such as an h1 and an h3 with no h2.',
   'own-class': 'A component carries a class outside its vocabulary or a computed one, or a stylesheet targets an `arena-` class anywhere or a `data-arena-part` hook outside a style plugin.',
-  'raw-glyph': 'An element other than `ArenaIcon` holds a Phosphor glyph class, or binds its class to a non-literal value in a file naming one; Arena ships no icon font.',
+  'raw-glyph': 'An element other than `ArenaIcon` holds a Phosphor glyph class, or binds its class in a file naming one outside an icon member; Arena ships no icon font.',
   'raw-value': 'A style holds a hex, colour or bare pixel length, or a class holds a non-token bracket value.',
   'router-link': 'A link of your own, such as `a`, `Link` or `routerLink`, directly wraps an Arena card, side nav item, bottom nav item or table cell.',
   'stale-allowance': 'An `arena-audit allow` marker sits on a line with nothing to exempt.',
@@ -301,7 +301,7 @@ const WEIGHT_TOKEN = /(?<![\w-])ph(?:-(?:thin|light|bold|fill|duotone))?(?![\w-]
 const GLYPH_TOKEN = new RegExp(`(?<![\\w-])ph-(?!(?:${WEIGHT_WORDS})(?![\\w-]))[a-z0-9]+(?:-[a-z0-9]+)*`);
 const RAW_GLYPH_MESSAGE = 'an element drawn with a Phosphor class, which paints nothing because Arena ships no icon '
   + 'font. Draw it through ArenaIcon (arena-icon in Angular), as icon="ph-bold ph-plus"';
-export const RAW_GLYPH_BOUND_MESSAGE = 'an element whose class is bound to a value, in a file that names a Phosphor glyph, so it may hold '
+export const RAW_GLYPH_BOUND_MESSAGE = 'an element whose class is bound to a value, in a file that names a Phosphor glyph outside an icon member, so it may hold '
   + 'a Phosphor class, which paints nothing because Arena ships no icon font. Draw it through ArenaIcon (arena-icon in Angular), '
   + 'handing it the value as icon';
 const ICON_ELEMENT = /\bicon(?:Right)?\s*=\s*\{\s*</;
@@ -718,7 +718,7 @@ export function ownAttributes(attributes: string) {
 
 export function structuralFindings(text: string, vocabulary: VocabularyIndex | null = null): Finding[] {
   const found: Finding[] = [];
-  const namesGlyph = glyphNames(scan(text)).size > 0;
+  const namesGlyph = glyphNames(scan(withoutIconMembers(text))).size > 0;
   const rungs: number[] = [];
   let firstRung = 0;
   for (const m of text.matchAll(OPEN_TAG)) {
@@ -1026,8 +1026,8 @@ function withoutElements(value: string) {
   return out;
 }
 
-export function iconMemberGlyphs(text: string): Set<string> {
-  const found = scan(text.match(new RegExp(SYMBOL_REF.source, 'g'))?.join(' ') ?? '');
+function iconMemberValues(text: string) {
+  const values: { at: number; value: string; member: boolean }[] = [];
   for (const m of text.matchAll(OPEN_TAG)) {
     const name = m[1] ?? '';
     const start = m.index ?? 0;
@@ -1038,11 +1038,26 @@ export function iconMemberGlyphs(text: string): Set<string> {
     const named = ICON_TAG.test(name) ? ANY_ATTRIBUTE : ARENA_TAG.test(name) ? ICON_ATTRIBUTE : null;
     if (named === null) continue;
     for (const { from } of ownAttributeStarts(raw, named)) {
-      const value = attributeValueAt(raw, from);
-      scan(named === ICON_ATTRIBUTE ? withoutElements(value) : value, found);
+      values.push({ at: start + name.length + 1 + from, value: attributeValueAt(raw, from), member: named === ICON_ATTRIBUTE });
     }
   }
+  return values;
+}
+
+export function iconMemberGlyphs(text: string): Set<string> {
+  const found = scan(text.match(new RegExp(SYMBOL_REF.source, 'g'))?.join(' ') ?? '');
+  for (const { value, member } of iconMemberValues(text)) scan(member ? withoutElements(value) : value, found);
   return glyphNames(found);
+}
+
+export function withoutIconMembers(text: string) {
+  let out = text;
+  for (const { at, value, member } of iconMemberValues(text)) {
+    const kept = member ? withoutElements(value) : value;
+    const blanked = kept === value ? value.replace(/[^\n]/g, ' ') : value;
+    out = `${out.slice(0, at)}${blanked}${out.slice(at + value.length)}`;
+  }
+  return out;
 }
 
 export type LevelledRoles = ReadonlyMap<string, { level: string; keys: string[] }>;
