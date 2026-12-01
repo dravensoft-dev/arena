@@ -325,8 +325,29 @@ export function readPlugin(name: string, source: unknown): StylePlugin {
   return { name, tokens, light, types, lightTypes };
 }
 
+export const DENSITY_GROUP = 'dz';
+
+export const DENSITY_SCOPES = ['compact', 'comfortable'] as const;
+
+export function densityReference(raw: unknown, catalogue: TokenCatalogue | null) {
+  const alias = typeof raw === 'string' ? ALIAS.exec(raw.trim())?.[1] : undefined;
+  if (!alias || alias.split('.')[0] !== DENSITY_GROUP) return null;
+  const flat = alias.replace(/\./g, '-');
+  return catalogue?.tokens?.[flat] === undefined ? null : `var(--${flat})`;
+}
+
 function declarationsOf(tokens: Record<string, unknown>, catalogue: TokenCatalogue | null) {
-  return Object.entries(tokens).map(([key, raw]) => `--${key}:${pluginValue(raw, catalogue, key)};`);
+  return Object.entries(tokens)
+    .map(([key, raw]) => `--${key}:${densityReference(raw, catalogue) ?? pluginValue(raw, catalogue, key)};`);
+}
+
+export const redensifies = (declaration: string) => declaration.includes(`var(--${DENSITY_GROUP}-`);
+
+export function densityCrosses(plugin: StylePlugin, catalogue: TokenCatalogue | null, polarity: string, at: string) {
+  const answers = pluginBlocks(plugin, catalogue, polarity).filter(redensifies);
+  if (!answers.length) return [];
+  const body = `\n${answers.map((d) => `  ${d}`).join('\n')}\n`;
+  return DENSITY_SCOPES.map((scope) => scopeOn(`.arena-${scope}`)(at, body));
 }
 
 export function resolvedPlugin(
@@ -1073,6 +1094,7 @@ export function themeCss(config: CheckedConfig, options: ThemeOptions = {}) {
       const again = sheets?.rootOnly ? rootOnlyFor(at, sheets.rootOnly) : '';
       if (again) parts.push(again);
     }
+    parts.push(...densityCrosses(plugin, catalogue, fallback.polarity, at));
   }
 
   const context: PolarityContext = {
