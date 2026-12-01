@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import {
   configProblems, heatReports, heatOrderReports, themeCss, packageLines, PACKAGE_HEADER, packageImports, paletteReports, defaultPalette, isStylesheet, scopedImports,
   pluginName, pluginValue, readPlugin, weightReports, rootWithDefaults, resolvedPlugin,
-  pluginBlocks, pluginTokenProblems, rolesFor, nestedRolesFor,
+  pluginBlocks, pluginTokenProblems, rolesFor, nestedRolesFor, densityReference, densityCrosses,
   ARENA_FONT_DEFAULTS, ALWAYS_THEMED, RUNTIME_MARKER, polarityClass, polarityDeclarations, restatedBy, lightGroupProblems, type CheckedStylesheet, type CheckedSheets,
 } from './theme-css.ts';
 import { PALETTE_KEYS, POLARITIES, heatKeys } from './palette-keys.ts';
@@ -696,6 +696,47 @@ test('a bare colour alias becomes the var() a palette scope can restate', () => 
   assert.equal(pluginValue('{fs.h3}', SHEETS_FULL.catalogue), '24px',
     'a scale step is Arena\'s own and resolves to the value this package ships');
   assert.equal(pluginValue('{color.nonesuch}', SHEETS_FULL.catalogue), null);
+});
+
+const DENSE = {
+  ...SHEETS_FULL,
+  catalogue: {
+    ...SHEETS_FULL.catalogue,
+    tokens: { ...SHEETS_FULL.catalogue.tokens, 'dz-ctl-h': '40px' },
+    roles: { ...SHEETS_FULL.catalogue.roles, 'size-md-control-h': { type: 'dimension' } },
+  },
+};
+
+const DENSE_ANSWER = { 'size-md-control-h': { $type: 'dimension', $value: '{dz.ctl-h}' } };
+
+test('a density alias is measured at its value and emitted as the var() a density class re-answers', () => {
+  assert.equal(pluginValue('{dz.ctl-h}', DENSE.catalogue), '40px');
+  assert.equal(densityReference('{dz.ctl-h}', DENSE.catalogue), 'var(--dz-ctl-h)');
+  assert.equal(densityReference('{dz.nonesuch}', DENSE.catalogue), null);
+  assert.equal(densityReference('{fs.h3}', DENSE.catalogue), null);
+  assert.equal(resolvedPlugin(total(DENSE_ANSWER), DENSE.catalogue).get('size-md-control-h'), '40px');
+});
+
+test('a root answer through a density alias is restated under each density class, since var() binds where it is declared', () => {
+  const css = themeCss(listed(['console']), { sheets: DENSE as any, plugins: [total(DENSE_ANSWER)] });
+  const root = css.slice(css.lastIndexOf(':root{'));
+  assert.ok(root.includes('--size-md-control-h:var(--dz-ctl-h);'));
+  for (const scope of ['compact', 'comfortable']) {
+    assert.ok(css.includes(`.arena-${scope}{\n  --size-md-control-h:var(--dz-ctl-h);\n}`), `no ${scope} block`);
+  }
+});
+
+test('a later plugin answering through a density alias crosses each density class with its own class', () => {
+  const marketing = scoped(DENSE_ANSWER);
+  const css = themeCss(listed(['console', 'marketing']), { sheets: DENSE as any, plugins: [total(), marketing] });
+  for (const cross of densityCrosses(marketing, DENSE.catalogue, 'dark', '.arena-marketing')) assert.ok(css.includes(cross));
+  assert.equal(densityCrosses(marketing, DENSE.catalogue, 'dark', '.arena-marketing').length, 2);
+});
+
+test('a plugin answering nothing through a density alias emits no density block', () => {
+  assert.deepEqual(densityCrosses(total(), DENSE.catalogue, 'dark', ':root'), []);
+  const css = themeCss(listed(['console']), { sheets: DENSE as any, plugins: [total()] });
+  assert.ok(!css.includes('.arena-comfortable'));
 });
 
 const SCALED = {

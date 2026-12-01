@@ -64,6 +64,16 @@ test('a markup case holds when every recorded property matches, names the proper
   assert.match(markupVerdict(open, 'components-first', { display: 'flex' }) ?? '', /unrecorded.*\{"display":"flex"\}/);
 });
 
+test('a markup case reads flow-start and flow-end as the flex-start and flex-end it expects', () => {
+  const kase = { name: 'stack-start', html: '<div data-proximity-subject></div>', expect: { 'align-items': 'flex-start' } };
+  assert.equal(markupVerdict(kase, 'components-first', { 'align-items': 'flex-start' }), null);
+  assert.equal(markupVerdict(kase, 'components-first', { 'align-items': 'flow-start' }), null);
+  assert.match(markupVerdict(kase, 'components-first', { 'align-items': 'flow-end' }) ?? '',
+    /align-items is "flow-end" and the case expects "flex-start"/);
+  assert.match(markupVerdict(kase, 'components-first', { 'align-items': 'start' }) ?? '',
+    /align-items is "start" and the case expects "flex-start"/);
+});
+
 test('an equal case holds when the two properties resolve alike at the subject', () => {
   const kase = { name: 'r', html: '<p data-proximity-subject></p>', equal: { '--step-label': '--dz-text-2xs' } };
   assert.equal(markupVerdict(kase, 'components-first', { '--step-label': '10px', '--dz-text-2xs': '10px' }), null);

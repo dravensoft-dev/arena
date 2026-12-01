@@ -19,6 +19,7 @@ import { camel } from '../../utils/case.ts';
 import { isMainModule } from '../../utils/main-module.ts';
 import { serialize } from '../core/arena-cli/serialize-token.ts';
 import { rootOnlyFor, scopeOn } from '../core/arena-cli/style-plugin-rules.ts';
+import { DENSITY_GROUP, DENSITY_SCOPES } from '../core/arena-cli/theme-css.ts';
 import { fadeMarkers } from '../core/arena-cli/slots.ts';
 import type { SlotCatalogue } from '../core/arena-cli/slots.ts';
 import { COLOR_SLOTS, readColorSlots } from '../../lib/core/color-slots.ts';
@@ -75,13 +76,12 @@ export const THEME_SCOPES = new Map<string, (selector: string, body: string) => 
 
 export const SCOPE_SELECTORS = new Map<string, (selector: string, body: string) => string>([
   ...THEME_SCOPES,
-  ['compact', scopeOn('.arena-compact')],
-  ['comfortable', scopeOn('.arena-comfortable')],
+  ...DENSITY_SCOPES.map((scope) => [scope, scopeOn(`.arena-${scope}`)] as const),
 ]);
 
 export const REDECLARED_GROUPS = new Map<string, string[]>([
   ['color', ['dark', 'light']],
-  ['dz', ['compact', 'comfortable']],
+  [DENSITY_GROUP, [...DENSITY_SCOPES]],
 ]);
 
 export const LATE_BOUND = new Set([...REDECLARED_GROUPS.keys(), 'font', 'focus']);
