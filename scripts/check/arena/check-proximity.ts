@@ -4,10 +4,10 @@
  * only place proximity, boundaries and load order are proved; the suites hold each layer's DOM to the tree
  * measured here. A fixture with no recorded tree fails. The markup cases measure the computed style of
  * classes an adopter writes, in both orders and with no layer; a null in a case's expect is unrecorded and
- * fails with the map to paste. The page is pinned at 800x600 on the fixture's own origin, where a face
- * loads, and a markup case waits for its subject's face, so a 100dvh and a ch measure the same on every
- * machine. A forced hover finishes every finite animation before it is measured, or a part that eases
- * its background reads its rest colour. */
+ * fails with the map to paste, and a flow-start or flow-end, Chromium 158's name for flex-start and flex-end,
+ * reads as the older name. The page is pinned at 800x600 on the fixture's own origin, where a face loads, and
+ * a markup case waits for its subject's face, so a 100dvh and a ch measure the same on every machine. A forced
+ * hover finishes every finite animation before it is measured, or an eased background reads its rest colour. */
 
 import { join } from 'node:path';
 import { isMainModule } from '../../utils/main-module.ts';
@@ -90,17 +90,23 @@ export function pageHtml(order: Order, body: string, witnessCss: string, sheets:
   return `<!doctype html><html${root ? ` class="${root}"` : ''}><head><meta charset="utf-8">${head.join('')}</head><body>${body}</body></html>`;
 }
 
+const SAME_KEYWORD: Record<string, string> = { 'flow-start': 'flex-start', 'flow-end': 'flex-end' };
+
+export function sameKeyword(value: string | undefined): string | undefined {
+  return value === undefined ? value : (SAME_KEYWORD[value] ?? value);
+}
+
 export function markupVerdict(kase: MarkupCase, order: Order, measured: Record<string, string>): string | null {
   const where = `${kase.name} (${order})`;
   if ('equal' in kase) {
     for (const [a, b] of Object.entries(kase.equal)) {
-      if (measured[a] !== measured[b]) return `${where}: ${a} is "${measured[a]}" and ${b} is "${measured[b]}", and the case expects them equal`;
+      if (sameKeyword(measured[a]) !== sameKeyword(measured[b])) return `${where}: ${a} is "${measured[a]}" and ${b} is "${measured[b]}", and the case expects them equal`;
     }
     return null;
   }
   if (Object.values(kase.expect).some((want) => want === null)) return `${where}: unrecorded, measured ${JSON.stringify(measured)}`;
   for (const [p, want] of Object.entries(kase.expect)) {
-    if (measured[p] !== want) return `${where}: ${p} is "${measured[p]}" and the case expects "${want}"`;
+    if (sameKeyword(measured[p]) !== sameKeyword(want ?? undefined)) return `${where}: ${p} is "${measured[p]}" and the case expects "${want}"`;
   }
   return null;
 }
