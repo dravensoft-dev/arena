@@ -275,7 +275,8 @@ export function landingPage(base = repoRoot, out = join(base, SITE_DIR)) {
 <p style="font-size:var(--fs-lg);color:var(--mute);max-width:44rem">${escape(TAGLINE)}</p>
 
 <img src="./${HERO_FILE}" width="${HERO_WIDTH}" height="${HERO_HEIGHT}" alt="One ArenaButton under
-three style plugins, with the API and behaviour contracts pointing at it" style="max-width:100%;
+five style plugins, with the API, behaviour and design contracts pointing at it and one branch of
+the token tree it is painted through" style="max-width:100%;
 height:auto;margin:var(--sp-6) 0">
 
 <p style="max-width:44rem">Every value traces to a design token, every component's API and every

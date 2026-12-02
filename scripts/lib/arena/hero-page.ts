@@ -1,13 +1,11 @@
-/* The picture Arena is recognised by: one component, the contracts that decide what it is, five
- * appearances a consuming project can give it and an empty slot for the reader's own. The button
- * carries the classes ArenaButton renders, painted by the stylesheet the packages ship. The five are
- * the catalogue entries that differ most in hue, radius, weight and face, each wearing its own
- * default palette from its arena.config.json, because a palette is the half Arena never ships. A
- * slice is written the way arena build writes a palette class, with the entry as its root plugin:
- * a role resolves var(--color-*) where it is declared, so a colour set on the slice alone leaves
- * every :root role on Arena's crimson. The entry's plugin.css is scoped to its slice, because the
- * press travel and label case it paints are part of what the bench shows. Chrome refuses an
- * external use over file://, so the robot is drawn inline. */
+/* The picture Arena is recognised by: one component, its contracts, five appearances a project can
+ * give it, a slot for the reader's own, and one branch of the token tree. The button carries what
+ * ArenaButton renders; the five are catalogue entries in their default palettes. A slice is written
+ * as arena build writes a palette class with the entry as root plugin, because a role resolves
+ * var(--color-*) where declared; the entry's plugin.css is scoped to its slice. The branch is read
+ * from the emphasis sheet, the entry's answer and the button's hook, so a rename moves it or stops
+ * the build. The thought is two ellipses joined at the height where they cross, as one outline.
+ * Chrome refuses an external use over file://, so the robot is drawn inline. */
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,7 +26,7 @@ export const HERO_SHEET = 'hero.css';
 export const HERO_SOURCE = 'hero.html';
 export const HERO_FILE = 'hero.png';
 export const HERO_WIDTH = 1400;
-export const HERO_HEIGHT = 860;
+export const HERO_HEIGHT = 1080;
 
 export const HERO_ENTRIES = ['project-tracker', 'language-course', 'storefront', 'photo-feed', 'observability-console'];
 
@@ -97,6 +95,54 @@ const LABEL = 'Publish';
 
 const YOURS = 'your-style';
 
+export const EMPHASIS_SHEET = 'frameworks/tailwind/consume/vocabulary/Emphasis.generated.css';
+
+const PRIMARY_FILL = /@scope \(\.arena-emphasis-primary\)[\s\S]*?--arena-emphasis-fill:\s*var\(--([\w-]+),var\(--([\w-]+)\)\)/;
+
+export function heroBranch(base = repoRoot) {
+  const found = PRIMARY_FILL.exec(readFileSync(join(base, EMPHASIS_SHEET), 'utf8'));
+  if (!found) throw new Error(`hero-page: ${EMPHASIS_SHEET} carries no primary --arena-emphasis-fill, so the hero draws no branch`);
+  const [, part, role] = found as unknown as [string, string, string];
+  const entry = HERO_ENTRIES[0] as string;
+  const tokens = JSON.parse(readFileSync(join(entryDir(base, entry), 'plugin.tokens.json'), 'utf8')) as Record<string, { $value?: unknown }>;
+  const colour = /^\{color\.([\w-]+)\}$/.exec(String(tokens[role]?.$value ?? ''))?.[1];
+  if (colour === undefined) throw new Error(`hero-page: ${entry} answers ${role} with no palette colour, so the branch has no root`);
+  const manifest = [...layerManifests().values()].find((one) => one.component === 'ArenaButton');
+  const hook = manifest ? arenaSlotDataFor(manifest).root?.['data-arena-part'] : undefined;
+  if (hook === undefined) throw new Error('hero-page: ArenaButton carries no data-arena-part on its root');
+  return [
+    { name: `--color-${colour}`, level: 'the palette', file: 'arena.config.json' },
+    { name: `--${role}`, level: 'the role', file: 'plugin.tokens.json' },
+    { name: `--${part}`, level: 'the part', file: 'plugin.tokens.json' },
+    { name: `[data-arena-part="${hook}"]`, level: 'the hook', file: 'plugin.css' },
+  ];
+}
+
+const THOUGHT = { cx: 870, top: { cy: 395, rx: 455, ry: 204 }, tree: { cy: 694, rx: 468, ry: 156 } };
+
+const halfWidth = ({ cy, rx, ry }: { cy: number; rx: number; ry: number }, y: number) =>
+  rx * Math.sqrt(Math.max(0, 1 - ((y - cy) / ry) ** 2));
+
+export function thoughtPath() {
+  const { cx, top, tree } = THOUGHT;
+  let low = top.cy;
+  let high = top.cy + top.ry;
+  for (let step = 0; step < 40; step += 1) {
+    const mid = (low + high) / 2;
+    if (halfWidth(top, mid) > halfWidth(tree, mid)) low = mid; else high = mid;
+  }
+  const y = low.toFixed(1);
+  const half = halfWidth(top, low);
+  const left = (cx - half).toFixed(1);
+  const right = (cx + half).toFixed(1);
+  return `M${left} ${y} A${top.rx} ${top.ry} 0 1 1 ${right} ${y} A${tree.rx} ${tree.ry} 0 1 1 ${left} ${y} Z`;
+}
+
+const branch = () => heroBranch()
+  .map(({ name, level, file }, i) => `<div class="node" style="margin-left:${i * 34}px">`
+    + `${i === 0 ? '' : '<i>└─</i>'}<b>${name}</b><span>${level} · ${file}</span></div>`)
+  .join('\n');
+
 function slices() {
   return heroSkins()
     .map(({ name }) =>
@@ -137,12 +183,11 @@ color:var(--mute)}
 .contract{position:absolute;left:88px;width:318px}
 .contract.behaviour{top:198px}
 .contract.api{top:426px}
+.contract.design{top:632px}
 .contract b{display:block;font-family:var(--font-mono);font-size:26px;color:var(--crimson);
 letter-spacing:0.01em}
 .contract span{display:block;margin-top:12px;font-size:24px;color:var(--mute);line-height:1.35}
 svg.wires{position:absolute;inset:0;width:${HERO_WIDTH}px;height:${HERO_HEIGHT}px}
-.bubble{position:absolute;left:414px;top:190px;width:912px;height:410px;
-border:2px solid var(--mute);border-radius:50%}
 .component{position:absolute;left:474px;top:232px;width:792px;text-align:center;
 font-family:var(--font-mono);font-size:29px;color:var(--text-strong);letter-spacing:0.01em}
 .split{position:absolute;left:474px;top:288px;width:792px;display:grid;
@@ -154,11 +199,16 @@ grid-template-columns:repeat(3,1fr);gap:26px 18px}
 justify-content:center;border:3px dashed var(--mute);border-radius:14px;background:transparent;
 font-family:var(--font-display);font-size:34px;font-weight:700;color:var(--mute)}
 .slice span{font-family:var(--font-mono);font-size:13px;color:var(--mute);white-space:nowrap}
-.robot{position:absolute;left:498px;top:644px;width:1em;height:1em;font-size:132px;color:var(--mute);fill:currentColor}
-.reads{position:absolute;left:664px;top:662px;font-size:30px;color:var(--mute);max-width:648px;
+.branch{position:absolute;left:490px;top:626px;display:flex;flex-direction:column;gap:12px}
+.node{display:flex;align-items:baseline;gap:14px;white-space:nowrap}
+.node i{font-style:normal;font-family:var(--font-mono);font-size:20px;color:var(--mute)}
+.node b{font-family:var(--font-mono);font-size:20px;font-weight:500;color:var(--text-strong)}
+.node span{font-size:18px;color:var(--mute)}
+.robot{position:absolute;left:498px;top:900px;width:1em;height:1em;font-size:132px;color:var(--mute);fill:currentColor}
+.reads{position:absolute;left:664px;top:918px;font-size:30px;color:var(--mute);max-width:648px;
 line-height:1.4;margin:0}
 .reads b{color:var(--text-strong);font-weight:600}
-.layers{position:absolute;left:88px;top:712px;display:flex;align-items:center;gap:44px;
+.layers{position:absolute;left:88px;top:968px;display:flex;align-items:center;gap:44px;
 color:var(--mute)}
 .layers div{display:flex;align-items:center;gap:16px;font-size:30px}
 .layers svg{width:66px;height:66px;color:var(--mute)}
@@ -172,6 +222,8 @@ color:var(--mute)}
 <span>the roles it carries, the keys it answers, where focus lands</span></div>
 <div class="contract api"><b>contracts/api</b>
 <span>what a member is called, what it takes, what it means</span></div>
+<div class="contract design"><b>contracts/design</b>
+<span>the token tree a project answers, at any level</span></div>
 
 <svg class="wires" viewBox="0 0 ${HERO_WIDTH} ${HERO_HEIGHT}" fill="none">
 <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
@@ -180,14 +232,20 @@ orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--crimson)"></path></marker
 marker-end="url(#tip)"></path>
 <path d="M398 444 C 430 446, 448 446, 470 446" stroke="var(--crimson)" stroke-width="4"
 marker-end="url(#tip)"></path>
-<circle cx="666" cy="600" r="16" stroke="var(--mute)" stroke-width="2"></circle>
-<circle cx="628" cy="634" r="11" stroke="var(--mute)" stroke-width="2"></circle>
+<path d="M398 646 C 430 646, 448 642, 470 642" stroke="var(--crimson)" stroke-width="4"
+marker-end="url(#tip)"></path>
+<path d="${thoughtPath()}" stroke="var(--mute)" stroke-width="2"></path>
+<circle cx="602" cy="852" r="13" stroke="var(--mute)" stroke-width="2"></circle>
+<circle cx="578" cy="878" r="8" stroke="var(--mute)" stroke-width="2"></circle>
 </svg>
 
-<div class="bubble"></div>
 <div class="component">ArenaButton</div>
 <div class="split">
 ${slices()}
+</div>
+
+<div class="branch">
+${branch()}
 </div>
 
 <div class="layers">

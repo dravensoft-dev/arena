@@ -10,7 +10,7 @@
 
 MIT License · Token-driven design system for React, Angular and Tailwind.
 
-![One ArenaButton drawn under three style plugins, with the API and behaviour contracts pointing at it and an agent reading the whole thing](https://arena.dravensoft.org/hero.png)
+![One ArenaButton drawn under five style plugins, with the API, behaviour and design contracts pointing at it, one branch of the token tree a project answers at any level, and an agent reading the whole thing](https://arena.dravensoft.org/hero.png)
 
 ## What you get
 
