@@ -13,7 +13,7 @@ import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 
 import { join } from 'node:path';
 import { isMainModule } from '../../utils/main-module.ts';
 import { repoRoot } from '../../lib/arena/repo-root.ts';
-import { reset, write, copy, repositoryBase, version } from '../../lib/arena/package-assembly.ts';
+import { reset, write, copy, repositoryBase, version, TOKEN_CATALOGUE_READS } from '../../lib/arena/package-assembly.ts';
 import { walkFiles } from '../../utils/walk-files.ts';
 import { relPosix } from '../../utils/posix-path.ts';
 import {
@@ -45,7 +45,7 @@ export const node = {
     '.claude-plugin/plugin.json', 'frameworks/tailwind/Hues.json', 'frameworks/tailwind/vocabulary/**',
     'AGENTS.md', 'contracts/AGENTS.md', 'CONTRIBUTING.md', 'DOUBTS.md', 'contracts/api/MemberForms.md', 'frameworks/AGENTS.md',
     'frameworks/CHARTS.md', 'frameworks/tailwind/AGENTS.md', 'plugin-style-store/AGENTS.md',
-    'plugin-style-store/catalogue/AGENTS.md',
+    'plugin-style-store/catalogue/AGENTS.md', ...TOKEN_CATALOGUE_READS,
   ],
   writes: [`${SITE_DIR}/**`],
   feeds: ['check:community', 'check:site'],

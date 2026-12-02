@@ -1,18 +1,22 @@
-/* The picture Arena is recognised by, and its argument in one frame: one component, the contracts
- * that decide what it is, five appearances a consuming project can give it and an empty slot for the
- * reader's own. Every part is the real thing rather than a drawing of one. The button carries the
- * classes ArenaButton renders and is painted by the stylesheet the packages ship; each copy is
- * scoped to a style plugin out of the catalogue, compiled here by the builder that writes the two
- * plugins the site already loads, so a skin whose radius or weight moves moves the picture. The five
- * are the catalogue entries that differ most from each other in hue, radius, weight and face, each
- * wearing its own default palette, read from its arena.config.json, because a palette is the half
- * Arena never ships and a made-up one would be Arena inventing what it says it
- * does not carry. Chrome refuses an external use over file://, so the robot is drawn inline. */
+/* The picture Arena is recognised by: one component, the contracts that decide what it is, five
+ * appearances a consuming project can give it and an empty slot for the reader's own. The button
+ * carries the classes ArenaButton renders, painted by the stylesheet the packages ship. The five are
+ * the catalogue entries that differ most in hue, radius, weight and face, each wearing its own
+ * default palette from its arena.config.json, because a palette is the half Arena never ships. A
+ * slice is written the way arena build writes a palette class, with the entry as its root plugin:
+ * a role resolves var(--color-*) where it is declared, so a colour set on the slice alone leaves
+ * every :root role on Arena's crimson. The entry's plugin.css is scoped to its slice, because the
+ * press travel and label case it paints are part of what the bench shows. Chrome refuses an
+ * external use over file://, so the robot is drawn inline. */
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { repoRoot } from './repo-root.ts';
-import { block, PLUGIN_DIR } from '../../generate/arena/generate-tokens.ts';
+import {
+  paletteDeclarations, pluginBlocks, polarityDeclarations, readPlugin, rolesFor, rootWithDefaults,
+} from '../../generate/core/arena-cli/theme-css.ts';
+import { aliasesIn, roleReferencesIn } from '../../generate/core/arena-cli/sheets.ts';
+import { tokenCatalogue } from './package-assembly.ts';
 import { arenaClassesFor, arenaSlotDataFor } from '../tailwind/component-css.ts';
 import { SPRITE_FILE } from './playground-page.ts';
 import { symbolId } from '../../generate/core/arena-cli/sprite.ts';
@@ -28,33 +32,52 @@ export const HERO_HEIGHT = 860;
 
 export const HERO_ENTRIES = ['project-tracker', 'language-course', 'storefront', 'photo-feed', 'observability-console'];
 
+const entryDir = (base: string, name: string) => join(base, 'plugin-style-store', 'catalogue', name);
+
 export function heroSkins(base = repoRoot) {
   return HERO_ENTRIES.map((name) => {
-    const file = join(base, 'plugin-style-store', 'catalogue', name, 'arena.config.json');
+    const file = join(entryDir(base, name), 'arena.config.json');
     if (!existsSync(file)) throw new Error(`hero-page: ${file} is missing, so the hero cannot wear ${name}'s palette`);
     const config = JSON.parse(readFileSync(file, 'utf8')) as {
-      palettes?: { default?: boolean; colors?: Record<string, string> }[];
+      palettes?: { name?: string; default?: boolean; polarity?: string; colors?: Record<string, string> }[];
     };
-    const colors = config.palettes?.find((palette) => palette.default === true)?.colors;
+    const palette = config.palettes?.find((one) => one.default === true);
+    const colors = palette?.colors;
     const primary = colors?.primary;
     const content = colors?.['primary-content'];
-    if (primary === undefined || content === undefined) {
+    if (!palette || !colors || primary === undefined || content === undefined) {
       throw new Error(`hero-page: ${file} declares no default palette with primary and primary-content`);
     }
-    return { name, primary, content };
+    const polarity = palette.polarity ?? 'dark';
+    return { name, primary, content, polarity, palette: palette.name ?? polarity, colors };
   });
 }
 
 export const skinClass = (name: string) => `arena-${name}`;
 
-export async function heroStyles() {
+const rule = (selector: string, declarations: string[]) =>
+  `${selector}{\n${declarations.map((one) => `  ${one}`).join('\n')}\n}`;
+
+export function heroStyles(base = repoRoot) {
+  const catalogue = tokenCatalogue(base);
+  const context = { aliases: aliasesIn(catalogue), roleReferences: roleReferencesIn(catalogue), catalogue };
   const blocks = [];
-  for (const { name } of heroSkins()) {
-    blocks.push(await block({
-      selector: `.${skinClass(name)}`,
-      source: 'plugin.tokens.json',
-      dir: `${PLUGIN_DIR}/catalogue/${name}`,
-    }));
+  for (const { name, polarity, palette, colors } of heroSkins(base)) {
+    const dir = entryDir(base, name);
+    const read = readPlugin(name, JSON.parse(readFileSync(join(dir, 'plugin.tokens.json'), 'utf8')));
+    const plugin = rootWithDefaults([read], catalogue).plugins?.[0] ?? read;
+    const selector = `.skin.${skinClass(name)}`;
+    blocks.push(rule(selector, [
+      `--arena-plugin:${name};`,
+      ...pluginBlocks(plugin, catalogue, polarity),
+      ...paletteDeclarations({ polarity, colors }, rolesFor(plugin, catalogue, polarity), []),
+      `--arena-palette:${palette};`,
+      ...polarityDeclarations(polarity, { ...context, root: plugin }),
+    ]));
+    const sheet = join(dir, 'plugin.css');
+    if (existsSync(sheet)) {
+      blocks.push(`@layer arena-plugin {\n@scope (${selector}) {\n${readFileSync(sheet, 'utf8').trim()}\n}\n}`);
+    }
   }
   return `${blocks.join('\n')}\n`;
 }
@@ -74,15 +97,11 @@ const LABEL = 'Publish';
 
 const YOURS = 'your-style';
 
-const painted = (primary: string, content: string) => (primary === ''
-  ? ''
-  : ` style="--color-primary:${primary};--color-primary-content:${content}"`);
-
 function slices() {
   return heroSkins()
-    .map(({ name, primary, content }) =>
-      `<div class="slice ${skinClass(name)}"${painted(primary, content)}>`
-      + `${button(LABEL)}<span>${name}</span></div>`)
+    .map(({ name }) =>
+      `<div class="slice"><div class="skin ${skinClass(name)}">${button(LABEL)}</div>`
+      + `<span>${name}</span></div>`)
     .concat(`<div class="slice"><div class="yours" aria-hidden="true">?</div><span>${YOURS}</span></div>`)
     .join('\n');
 }
@@ -129,6 +148,7 @@ font-family:var(--font-mono);font-size:29px;color:var(--text-strong);letter-spac
 .split{position:absolute;left:474px;top:288px;width:792px;display:grid;
 grid-template-columns:repeat(3,1fr);gap:26px 18px}
 .slice{display:flex;flex-direction:column;align-items:center;gap:14px}
+.skin{display:flex}
 .slice .arena-button__root{height:70px;font-size:25px;white-space:nowrap}
 .slice .yours{box-sizing:border-box;width:136px;height:70px;display:flex;align-items:center;
 justify-content:center;border:3px dashed var(--mute);border-radius:14px;background:transparent;
